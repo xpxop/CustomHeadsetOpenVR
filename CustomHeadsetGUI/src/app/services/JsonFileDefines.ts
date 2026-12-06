@@ -125,6 +125,14 @@ export type BaseHeadsetConfig = {
   colorMultiplier: LinearColor;
   distortionProfile: string;
   distortionZoom: number;
+  distortionScaleXLeft: number;
+  distortionScaleYLeft: number;
+  distortionScaleXRight: number;
+  distortionScaleYRight: number;
+  distortionOffsetXLeft: number;
+  distortionOffsetYLeft: number;
+  distortionOffsetXRight: number;
+  distortionOffsetYRight: number;
   fovZoom: number;
   flatFovZoom: number;
   subpixelShift: number;

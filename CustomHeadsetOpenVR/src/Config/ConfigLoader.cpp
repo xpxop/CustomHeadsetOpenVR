@@ -70,6 +70,30 @@ void parseBaseHeadsetConfig(json headsetData, Config::BaseHeadsetConfig& headset
 	if(headsetData["distortionZoom"].is_number()){
 		headsetConfig.distortionZoom = headsetData["distortionZoom"].get<double>();
 	}
+	if(headsetData["distortionScaleXLeft"].is_number()){
+		headsetConfig.distortionScaleXLeft = headsetData["distortionScaleXLeft"].get<double>();
+	}
+	if(headsetData["distortionScaleYLeft"].is_number()){
+		headsetConfig.distortionScaleYLeft = headsetData["distortionScaleYLeft"].get<double>();
+	}
+	if(headsetData["distortionScaleXRight"].is_number()){
+		headsetConfig.distortionScaleXRight = headsetData["distortionScaleXRight"].get<double>();
+	}
+	if(headsetData["distortionScaleYRight"].is_number()){
+		headsetConfig.distortionScaleYRight = headsetData["distortionScaleYRight"].get<double>();
+	}
+	if(headsetData["distortionOffsetXLeft"].is_number()){
+		headsetConfig.distortionOffsetXLeft = headsetData["distortionOffsetXLeft"].get<double>();
+	}
+	if(headsetData["distortionOffsetYLeft"].is_number()){
+		headsetConfig.distortionOffsetYLeft = headsetData["distortionOffsetYLeft"].get<double>();
+	}
+	if(headsetData["distortionOffsetXRight"].is_number()){
+		headsetConfig.distortionOffsetXRight = headsetData["distortionOffsetXRight"].get<double>();
+	}
+	if(headsetData["distortionOffsetYRight"].is_number()){
+		headsetConfig.distortionOffsetYRight = headsetData["distortionOffsetYRight"].get<double>();
+	}
 	if(headsetData["fovZoom"].is_number()){
 		headsetConfig.fovZoom = headsetData["fovZoom"].get<double>();
 	}
@@ -610,6 +634,14 @@ ordered_json baseHeadsetInfo(Config::BaseHeadsetConfig& headsetConfig){
 		}},
 		{"distortionProfile", headsetConfig.distortionProfile},
 		{"distortionZoom", headsetConfig.distortionZoom},
+		{"distortionScaleXLeft", headsetConfig.distortionScaleXLeft},
+		{"distortionScaleYLeft", headsetConfig.distortionScaleYLeft},
+		{"distortionScaleXRight", headsetConfig.distortionScaleXRight},
+		{"distortionScaleYRight", headsetConfig.distortionScaleYRight},
+		{"distortionOffsetXLeft", headsetConfig.distortionOffsetXLeft},
+		{"distortionOffsetYLeft", headsetConfig.distortionOffsetYLeft},
+		{"distortionOffsetXRight", headsetConfig.distortionOffsetXRight},
+		{"distortionOffsetYRight", headsetConfig.distortionOffsetYRight},
 		{"fovZoom", headsetConfig.fovZoom},
 		{"flatFovZoom", headsetConfig.flatFovZoom},
 		{"subpixelShift", headsetConfig.subpixelShift},

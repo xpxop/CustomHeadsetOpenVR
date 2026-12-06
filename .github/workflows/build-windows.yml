@@ -1,0 +1,40 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [ per-eye-distortion-tuning ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: CustomHeadsetGUI/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: CustomHeadsetGUI/src-tauri -> ../../output/CustomHeadsetGUI
+
+      - name: Install GUI dependencies
+        working-directory: CustomHeadsetGUI
+        run: npm ci --no-audit --no-fund
+
+      - name: Build driver and GUI
+        run: node build.js
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: CustomHeadsetOpenVR-per-eye-tuning
+          path: output/CustomHeadset-STAGING-*
+          if-no-files-found: error

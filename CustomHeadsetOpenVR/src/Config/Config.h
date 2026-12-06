@@ -220,6 +220,18 @@ public:
 		std::string distortionProfile = "None";
 		// amount to zoom in the distortion profile
 		double distortionZoom = 1.0;
+		// per-eye image scale on the display, applied on top of the distortion profile. 1.0 is unchanged.
+		// values above 1 stretch the image, below 1 compress it. used to correct small per-unit scale/aspect errors.
+		double distortionScaleXLeft = 1.0;
+		double distortionScaleYLeft = 1.0;
+		double distortionScaleXRight = 1.0;
+		double distortionScaleYRight = 1.0;
+		// per-eye image offset on the display in percent of half the smaller display dimension, applied on top of the distortion profile.
+		// positive X moves the image to the right, positive Y moves it up.
+		double distortionOffsetXLeft = 0.0;
+		double distortionOffsetYLeft = 0.0;
+		double distortionOffsetXRight = 0.0;
+		double distortionOffsetYRight = 0.0;
 		// amount to zoom in the FOV, the fov is divided by this value
 		double fovZoom = 1.0;
 		// amount to zoom in the FOV using tangent-based scaling for flatter perception

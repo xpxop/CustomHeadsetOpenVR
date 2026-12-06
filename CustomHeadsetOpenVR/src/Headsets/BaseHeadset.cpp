@@ -190,6 +190,17 @@ bool BaseHeadsetShim::PreDisplayComponentComputeDistortion(vr::EVREye &eEye, flo
 	
 	float minResolution = (float)std::min(resolutionX, resolutionY);
 	float distortionZoom = (float)GetConfig().distortionZoom;
+	// per-eye scale and offset tuning applied on top of the distortion profile
+	const bool isLeftEye = eEye == vr::Eye_Left;
+	float eyeScaleX = (float)(isLeftEye ? GetConfig().distortionScaleXLeft : GetConfig().distortionScaleXRight);
+	float eyeScaleY = (float)(isLeftEye ? GetConfig().distortionScaleYLeft : GetConfig().distortionScaleYRight);
+	float eyeOffsetX = (float)(isLeftEye ? GetConfig().distortionOffsetXLeft : GetConfig().distortionOffsetXRight) / 100.0f;
+	float eyeOffsetY = (float)(isLeftEye ? GetConfig().distortionOffsetYLeft : GetConfig().distortionOffsetYRight) / 100.0f;
+	// guard against invalid values that would break the mesh
+	if(!(eyeScaleX > 0.01f) || !std::isfinite(eyeScaleX)){ eyeScaleX = 1.0f; }
+	if(!(eyeScaleY > 0.01f) || !std::isfinite(eyeScaleY)){ eyeScaleY = 1.0f; }
+	if(!std::isfinite(eyeOffsetX)){ eyeOffsetX = 0.0f; }
+	if(!std::isfinite(eyeOffsetY)){ eyeOffsetY = 0.0f; }
 	float displayRotation = (float)GetConfig().displayRotation;
 	// change range to -1 to 1 for coverage of the minResolution square, apply rotation, and apply zoom
 	auto transformUV = [&](float &u, float &v){
@@ -216,6 +227,12 @@ bool BaseHeadsetShim::PreDisplayComponentComputeDistortion(vr::EVREye &eEye, flo
 		v *= resolutionY / minResolution;
 		u /= distortionZoom;
 		v /= distortionZoom;
+		// move the image on the display (v points down, so positive Y offset moves the image up)
+		u -= eyeOffsetX;
+		v += eyeOffsetY;
+		// stretch the image around the (offset) center: sampling at u / scale makes the content appear scale times larger
+		u /= eyeScaleX;
+		v /= eyeScaleY;
 	};
 	transformUV(redU, redV);
 	transformUV(greenU, greenV);
@@ -603,6 +620,14 @@ void BaseHeadsetShim::UpdateSettings(){
 	bool loadedNewDistortionProfile = distortionProfileConstructor.LoadDistortionProfile(GetConfig().distortionProfile);
 	bool shouldUpdateDistortion = loadedNewDistortionProfile || shouldReInitializeDistortion;
 	shouldUpdateDistortion |= GetConfigOld().distortionZoom != GetConfig().distortionZoom;
+	shouldUpdateDistortion |= GetConfigOld().distortionScaleXLeft != GetConfig().distortionScaleXLeft;
+	shouldUpdateDistortion |= GetConfigOld().distortionScaleYLeft != GetConfig().distortionScaleYLeft;
+	shouldUpdateDistortion |= GetConfigOld().distortionScaleXRight != GetConfig().distortionScaleXRight;
+	shouldUpdateDistortion |= GetConfigOld().distortionScaleYRight != GetConfig().distortionScaleYRight;
+	shouldUpdateDistortion |= GetConfigOld().distortionOffsetXLeft != GetConfig().distortionOffsetXLeft;
+	shouldUpdateDistortion |= GetConfigOld().distortionOffsetYLeft != GetConfig().distortionOffsetYLeft;
+	shouldUpdateDistortion |= GetConfigOld().distortionOffsetXRight != GetConfig().distortionOffsetXRight;
+	shouldUpdateDistortion |= GetConfigOld().distortionOffsetYRight != GetConfig().distortionOffsetYRight;
 	shouldUpdateDistortion |= GetConfigOld().subpixelShift != GetConfig().subpixelShift;
 	shouldUpdateDistortion |= GetConfigOld().subpixelOffsets != GetConfig().subpixelOffsets;
 	shouldUpdateDistortion |= GetConfigOld().distortionMeshResolution != GetConfig().distortionMeshResolution;

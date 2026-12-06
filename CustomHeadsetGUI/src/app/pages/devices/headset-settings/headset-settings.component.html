@@ -640,6 +640,136 @@
       </div>
     </div>
 
+    <!-- Per-eye distortion tuning -->
+    <div class="field">
+      <div class="title">
+        <span i18n>Left Eye Horizontal Scale</span>
+        <app-field-tip i18n-info
+            info="Stretches this eye&#39;s image on the display, on top of the distortion profile. 1.000 is unchanged, 1.010 is 1% larger. Use with a test pattern of circles to correct small per-unit scale errors; close the other eye while adjusting." />
+        <app-reset-button [canReset]="settings.distortionScaleXLeft !== defaults.distortionScaleXLeft"
+            (resetClick)="resetOption('distortionScaleXLeft')"></app-reset-button>
+      </div>
+      <div class="control">
+        <input matInput [(ngModel)]="settings.distortionScaleXLeft" step="0.001" (ngModelChange)="saveConfigSettings()"
+            type="number">
+        <mat-slider max="1.05" min="0.95" step="0.001">
+          <input matSliderThumb [(ngModel)]="settings.distortionScaleXLeft" (ngModelChange)="saveConfigSettings()">
+        </mat-slider>
+      </div>
+    </div>
+    <div class="field">
+      <div class="title">
+        <span i18n>Left Eye Vertical Scale</span>
+        <app-field-tip i18n-info
+            info="Stretches this eye&#39;s image on the display, on top of the distortion profile. 1.000 is unchanged, 1.010 is 1% larger. Use with a test pattern of circles to correct small per-unit scale errors; close the other eye while adjusting." />
+        <app-reset-button [canReset]="settings.distortionScaleYLeft !== defaults.distortionScaleYLeft"
+            (resetClick)="resetOption('distortionScaleYLeft')"></app-reset-button>
+      </div>
+      <div class="control">
+        <input matInput [(ngModel)]="settings.distortionScaleYLeft" step="0.001" (ngModelChange)="saveConfigSettings()"
+            type="number">
+        <mat-slider max="1.05" min="0.95" step="0.001">
+          <input matSliderThumb [(ngModel)]="settings.distortionScaleYLeft" (ngModelChange)="saveConfigSettings()">
+        </mat-slider>
+      </div>
+    </div>
+    <div class="field">
+      <div class="title">
+        <span i18n>Left Eye Horizontal Offset</span>
+        <app-field-tip i18n-info
+            info="Moves this eye&#39;s image on the display, on top of the distortion profile, in percent of half the display height. Positive X moves it right, positive Y moves it up." />
+        <app-reset-button [canReset]="settings.distortionOffsetXLeft !== defaults.distortionOffsetXLeft"
+            (resetClick)="resetOption('distortionOffsetXLeft')"></app-reset-button>
+      </div>
+      <div class="control">
+        <input matInput [(ngModel)]="settings.distortionOffsetXLeft" step="0.05" (ngModelChange)="saveConfigSettings()"
+            type="number">
+        <mat-slider max="5" min="-5" step="0.05">
+          <input matSliderThumb [(ngModel)]="settings.distortionOffsetXLeft" (ngModelChange)="saveConfigSettings()">
+        </mat-slider>
+      </div>
+    </div>
+    <div class="field">
+      <div class="title">
+        <span i18n>Left Eye Vertical Offset</span>
+        <app-field-tip i18n-info
+            info="Moves this eye&#39;s image on the display, on top of the distortion profile, in percent of half the display height. Positive X moves it right, positive Y moves it up." />
+        <app-reset-button [canReset]="settings.distortionOffsetYLeft !== defaults.distortionOffsetYLeft"
+            (resetClick)="resetOption('distortionOffsetYLeft')"></app-reset-button>
+      </div>
+      <div class="control">
+        <input matInput [(ngModel)]="settings.distortionOffsetYLeft" step="0.05" (ngModelChange)="saveConfigSettings()"
+            type="number">
+        <mat-slider max="5" min="-5" step="0.05">
+          <input matSliderThumb [(ngModel)]="settings.distortionOffsetYLeft" (ngModelChange)="saveConfigSettings()">
+        </mat-slider>
+      </div>
+    </div>
+    <div class="field">
+      <div class="title">
+        <span i18n>Right Eye Horizontal Scale</span>
+        <app-field-tip i18n-info
+            info="Stretches this eye&#39;s image on the display, on top of the distortion profile. 1.000 is unchanged, 1.010 is 1% larger. Use with a test pattern of circles to correct small per-unit scale errors; close the other eye while adjusting." />
+        <app-reset-button [canReset]="settings.distortionScaleXRight !== defaults.distortionScaleXRight"
+            (resetClick)="resetOption('distortionScaleXRight')"></app-reset-button>
+      </div>
+      <div class="control">
+        <input matInput [(ngModel)]="settings.distortionScaleXRight" step="0.001" (ngModelChange)="saveConfigSettings()"
+            type="number">
+        <mat-slider max="1.05" min="0.95" step="0.001">
+          <input matSliderThumb [(ngModel)]="settings.distortionScaleXRight" (ngModelChange)="saveConfigSettings()">
+        </mat-slider>
+      </div>
+    </div>
+    <div class="field">
+      <div class="title">
+        <span i18n>Right Eye Vertical Scale</span>
+        <app-field-tip i18n-info
+            info="Stretches this eye&#39;s image on the display, on top of the distortion profile. 1.000 is unchanged, 1.010 is 1% larger. Use with a test pattern of circles to correct small per-unit scale errors; close the other eye while adjusting." />
+        <app-reset-button [canReset]="settings.distortionScaleYRight !== defaults.distortionScaleYRight"
+            (resetClick)="resetOption('distortionScaleYRight')"></app-reset-button>
+      </div>
+      <div class="control">
+        <input matInput [(ngModel)]="settings.distortionScaleYRight" step="0.001" (ngModelChange)="saveConfigSettings()"
+            type="number">
+        <mat-slider max="1.05" min="0.95" step="0.001">
+          <input matSliderThumb [(ngModel)]="settings.distortionScaleYRight" (ngModelChange)="saveConfigSettings()">
+        </mat-slider>
+      </div>
+    </div>
+    <div class="field">
+      <div class="title">
+        <span i18n>Right Eye Horizontal Offset</span>
+        <app-field-tip i18n-info
+            info="Moves this eye&#39;s image on the display, on top of the distortion profile, in percent of half the display height. Positive X moves it right, positive Y moves it up." />
+        <app-reset-button [canReset]="settings.distortionOffsetXRight !== defaults.distortionOffsetXRight"
+            (resetClick)="resetOption('distortionOffsetXRight')"></app-reset-button>
+      </div>
+      <div class="control">
+        <input matInput [(ngModel)]="settings.distortionOffsetXRight" step="0.05" (ngModelChange)="saveConfigSettings()"
+            type="number">
+        <mat-slider max="5" min="-5" step="0.05">
+          <input matSliderThumb [(ngModel)]="settings.distortionOffsetXRight" (ngModelChange)="saveConfigSettings()">
+        </mat-slider>
+      </div>
+    </div>
+    <div class="field">
+      <div class="title">
+        <span i18n>Right Eye Vertical Offset</span>
+        <app-field-tip i18n-info
+            info="Moves this eye&#39;s image on the display, on top of the distortion profile, in percent of half the display height. Positive X moves it right, positive Y moves it up." />
+        <app-reset-button [canReset]="settings.distortionOffsetYRight !== defaults.distortionOffsetYRight"
+            (resetClick)="resetOption('distortionOffsetYRight')"></app-reset-button>
+      </div>
+      <div class="control">
+        <input matInput [(ngModel)]="settings.distortionOffsetYRight" step="0.05" (ngModelChange)="saveConfigSettings()"
+            type="number">
+        <mat-slider max="5" min="-5" step="0.05">
+          <input matSliderThumb [(ngModel)]="settings.distortionOffsetYRight" (ngModelChange)="saveConfigSettings()">
+        </mat-slider>
+      </div>
+    </div>
+
     <!-- Black Level -->
     <div class="field">
       <div class="title">
