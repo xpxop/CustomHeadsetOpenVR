@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Binocular alignment check (WebXR)</title>
+<style>
+body{font:14px/1.45 system-ui,sans-serif;background:#111;color:#ddd;margin:0;padding:16px 20px;max-width:1100px}
+h1{font-size:18px;margin:0 0 8px}
+h2{font-size:15px;margin:18px 0 4px}
+button{font:inherit;padding:8px 16px;margin-right:8px;background:#2a5;color:#fff;border:0;border-radius:4px;cursor:pointer}
+button:disabled{background:#555;cursor:default}
+canvas{display:block;width:100%;max-width:1000px;aspect-ratio:2/1;background:#000;margin:12px 0}
+#status{font-family:monospace;white-space:pre;color:#9cf}
+#msg{color:#fb6;margin-top:6px}
+kbd{background:#333;padding:0 4px;border-radius:3px;font-family:monospace}
+table{border-collapse:collapse}
+td{padding:2px 12px 2px 0;vertical-align:top}
+ul{margin:4px 0;padding-left:20px}
+</style>
+</head>
+<body>
+<h1>Binocular alignment check</h1>
+<div>
+  <button id="enter" disabled>Enter VR</button>
+  <span id="status"></span>
+</div>
+<div id="msg"></div>
+<canvas id="c"></canvas>
+<div style="color:#888">Desktop preview: left half = left eye, right half = right eye (each about 100° wide).</div>
+
+<h2>Controls</h2>
+<table>
+<tr><td><kbd>M</kbd> / <kbd>Space</kbd> / trigger</td><td>next pattern (split crosses → dash grid → plain grid)</td></tr>
+<tr><td><kbd>S</kbd> / grip</td><td>swap which eye gets which half of each mark</td></tr>
+<tr><td><kbd>E</kbd> / touchpad click</td><td>show both eyes / left only / right only</td></tr>
+<tr><td><kbd>F</kbd></td><td>fusion frame (rings seen by both eyes) on/off</td></tr>
+<tr><td><kbd>D</kbd></td><td>centre focus point (solid, 1.5° = 25% of the innermost ring, seen by both eyes) on/off</td></tr>
+<tr><td><kbd>C</kbd></td><td>colour per eye (left red, right cyan) – only to tell the eyes apart, see below</td></tr>
+<tr><td><kbd>W</kbd></td><td>head-locked ↔ world-locked (world-locked starts straight ahead of where you look)</td></tr>
+<tr><td><kbd>R</kbd></td><td>re-centre the world-locked pattern</td></tr>
+<tr><td><kbd>+</kbd> / <kbd>-</kbd></td><td>line width</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>leave VR</td></tr>
+</table>
+<div style="color:#888">Keys work while the desktop browser window has focus.</div>
+
+<h2>How to read it</h2>
+<ul>
+<li><b>Split crosses:</b> top and left arm go to the left eye, bottom and right arm to the right eye (<kbd>S</kbd> swaps).
+  Look straight at one cross at a time. Aligned: both arms form one straight line through the small gap.
+  A sideways step between top and bottom arm = horizontal offset between the eyes there;
+  a step between left and right arm = vertical offset. The gap is 0.4°; near the centre a step as large as the gap
+  is about 1 (%) of the per-eye offset setting.</li>
+<li><b>Dash grid:</b> every grid line is made of 1° dashes that alternate between the eyes. Aligned: solid straight
+  lines. Horizontal lines turning into a staircase = vertical offset; vertical lines turning into a staircase =
+  horizontal offset. A staircase that grows towards an edge means the two eyes' distortion differs there.</li>
+<li><b>Plain grid:</b> the same grid in both eyes. It should look flat and far away; regions that seem to bulge
+  towards you or sink away point to a horizontal difference between the eyes there.</li>
+<li><b>Swap test:</b> a real offset changes direction when you press <kbd>S</kbd>. A step that stays the same is a
+  bias of your own vision, not the headset.</li>
+<li><b>Fusion frame on</b> (default): your eyes lock onto the rings, so what remains is mostly the headset.
+  <b>Frame off:</b> nothing is shared between the eyes, so the result also includes your eye posture
+  (like the alternate-blink method). Horizontal differences are largely taken up by convergence (they look like depth),
+  so vertical steps are the most telling.</li>
+<li><b>Eye rotation cannot be measured here:</b> a wrong eye rotation turns each eye's whole picture, which your eyes cancel
+  completely by converging. A sideways break only shows how far your eyes fall short of the convergence asked for, i.e. how
+  comfortable a setting is. For the eye rotation itself use the reach test in <code>docs/eye_rotation_test.html</code>.</li>
+<li>The pattern is at infinity: the IPD settings do not change where it appears.
+  <b>Use white (colour off) for judging:</b> red and blue go through different colour-fringe corrections in the profile.</li>
+</ul>
+
+<h2>Setup</h2>
+<ul>
+<li>Chrome or Edge on the Windows host. SteamVR must be the <b>active OpenXR runtime</b>
+  (SteamVR settings → OpenXR → “Set SteamVR as OpenXR runtime”). If Pimax Play's runtime is active, the page runs
+  without the CustomHeadset driver's distortion and the test means nothing.</li>
+<li>If “Enter VR” stays disabled when opened as a file, serve the folder locally:
+  <code>python -m http.server 8000</code> in the tools folder, then open <code>http://localhost:8000/binocular_check.html</code>.</li>
+</ul>
+
+<script>
+'use strict';
+const DEG = Math.PI / 180;
+const D = 100;   // distance of the pattern plane (m); the view translation is removed, so it behaves as infinity
+const MODES = ['split crosses', 'dash grid', 'plain grid'];
+const EYES = ['both eyes', 'left only', 'right only'];
+// cross positions in degrees (x = right, y = up)
+const MARKERS = [[0,0],[-20,0],[20,0],[-40,0],[40,0],[0,20],[0,-20],[0,35],[0,-35],
+                 [-16,16],[16,16],[-16,-16],[16,-16],   // inner diagonals, about 22° out (between rings 2 and 3)
+                 [-30,25],[30,25],[-30,-25],[30,-25]];
+const state = {mode: 0, swap: false, colour: false, eyes: 0, frame: true, dot: true, world: false, width: 0.12};
+
+// ---------- geometry (all lines lie on the plane z = -D; x/y given in degrees off-axis) ----------
+function T(ax, ay){ return [D * Math.tan(ax * DEG), D * Math.tan(ay * DEG)]; }
+// half width (plane units) that gives an angular width of w degrees at plane point p, for direction n
+function halfWidth(p, nx, ny, w){
+	const r = Math.hypot(p[0], p[1]) / D, cos = 1 / Math.sqrt(1 + r * r);
+	const c = r > 1e-9 ? (nx * p[0] + ny * p[1]) / (r * D) : 0;   // share of n that is radial
+	return D * Math.tan(w / 2 * DEG) / (cos * Math.sqrt(c * c * cos * cos + 1 - c * c));
+}
+// point on a true circle of r degrees around the centre, at direction a (radians), in degree coordinates
+function circlePoint(r){
+	const t = Math.tan(r * DEG);
+	return a => [Math.atan(t * Math.cos(a)) / DEG, Math.atan(t * Math.sin(a)) / DEG];
+}
+class Builder{
+	constructor(){ this.v = []; }
+	disc(r){   // solid filled circle around the centre
+		const n = 48, pt = circlePoint(r);
+		for(let i = 0; i < n; i++){
+			const p = T(...pt(i / n * 2 * Math.PI)), q = T(...pt((i + 1) / n * 2 * Math.PI));
+			this.v.push(0, 0, -D, p[0], p[1], -D, q[0], q[1], -D);
+		}
+	}
+	quad(xa, ya, xb, yb, w){
+		const p = T(xa, ya), q = T(xb, yb);
+		const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy);
+		if(l === 0) return;
+		const nx = -dy / l, ny = dx / l, hp = halfWidth(p, nx, ny, w), hq = halfWidth(q, nx, ny, w);
+		const a = [p[0] + nx * hp, p[1] + ny * hp, -D], b = [p[0] - nx * hp, p[1] - ny * hp, -D];
+		const c = [q[0] + nx * hq, q[1] + ny * hq, -D], d = [q[0] - nx * hq, q[1] - ny * hq, -D];
+		this.v.push(...a, ...b, ...c, ...c, ...b, ...d);
+	}
+	seg(x1, y1, x2, y2, w){   // subdivided so the width follows the angular size across the field
+		const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 2));
+		for(let i = 0; i < n; i++){
+			const a = i / n, b = (i + 1) / n;
+			this.quad(x1 + (x2 - x1) * a, y1 + (y2 - y1) * a, x1 + (x2 - x1) * b, y1 + (y2 - y1) * b, w);
+		}
+	}
+	ring(r, w){   // true circle: every point r degrees from the centre
+		const n = Math.max(32, Math.ceil(r * 4)), pt = circlePoint(r);
+		for(let i = 0; i < n; i++){
+			const p = pt(i / n * 2 * Math.PI), q = pt((i + 1) / n * 2 * Math.PI);
+			this.quad(p[0], p[1], q[0], q[1], w);
+		}
+	}
+}
+function buildPattern(){
+	const w = state.width, common = new Builder(), A = new Builder(), B = new Builder();
+	if(state.frame) for(const r of [3, 12, 28, 48]) common.ring(r, w);
+	if(state.dot) common.disc(0.75);   // focus point: 25% of the innermost ring's diameter (6°)
+	if(state.mode === 0){
+		const g = 0.4, L = 2;
+		for(const [x, y] of MARKERS){
+			A.seg(x, y + g / 2, x, y + g / 2 + L, w);   // top
+			B.seg(x, y - g / 2, x, y - g / 2 - L, w);   // bottom
+			A.seg(x - g / 2 - L, y, x - g / 2, y, w);   // left
+			B.seg(x + g / 2, y, x + g / 2 + L, y, w);   // right
+		}
+	}else if(state.mode === 1){
+		const ext = 60, step = 5, dash = 1;
+		for(let k = -ext; k <= ext; k += step){
+			for(let s = -ext, i = 0; s < ext; s += dash, i++){
+				const t = i % 2 === 0 ? A : B;
+				t.seg(s, k, s + dash, k, w);   // horizontal line at elevation k
+				t.seg(k, s, k, s + dash, w);   // vertical line at azimuth k
+			}
+		}
+	}else{
+		for(let k = -60; k <= 60; k += 5){ common.seg(-60, k, 60, k, w); common.seg(k, -60, k, 60, w); }
+	}
+	upload('common', common.v);
+	upload('left', (state.swap ? B : A).v);
+	upload('right', (state.swap ? A : B).v);
+}
+
+// ---------- WebGL ----------
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl', {xrCompatible: true, antialias: true});
+const buffers = {};
+let prog, locPos, locP, locV, locCol;
+function initGL(){
+	const vs = 'attribute vec3 pos; uniform mat4 P, V; void main(){ gl_Position = P * V * vec4(pos, 1.0); }';
+	const fs = 'precision mediump float; uniform vec4 col; void main(){ gl_FragColor = col; }';
+	const sh = (type, src) => {
+		const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+		if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+		return s;
+	};
+	prog = gl.createProgram();
+	gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+	gl.linkProgram(prog);
+	if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+	locPos = gl.getAttribLocation(prog, 'pos');
+	locP = gl.getUniformLocation(prog, 'P'); locV = gl.getUniformLocation(prog, 'V'); locCol = gl.getUniformLocation(prog, 'col');
+}
+function upload(name, verts){
+	if(!buffers[name]) buffers[name] = {buf: gl.createBuffer(), n: 0};
+	gl.bindBuffer(gl.ARRAY_BUFFER, buffers[name].buf);
+	gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+	buffers[name].n = verts.length / 3;
+}
+function drawBuffer(name, col){
+	const b = buffers[name];
+	if(!b || !b.n) return;
+	gl.bindBuffer(gl.ARRAY_BUFFER, b.buf);
+	gl.vertexAttribPointer(locPos, 3, gl.FLOAT, false, 0, 0);
+	gl.uniform4fv(locCol, col);
+	gl.drawArrays(gl.TRIANGLES, 0, b.n);
+}
+const WHITE = [0.9, 0.9, 0.9, 1], RED = [1, 0.35, 0.35, 1], CYAN = [0.3, 0.9, 1, 1];
+function drawEye(P, V, eye){   // eye: 'left' | 'right'
+	if((state.eyes === 1 && eye !== 'left') || (state.eyes === 2 && eye !== 'right')) return;
+	gl.useProgram(prog);
+	gl.enableVertexAttribArray(locPos);
+	gl.uniformMatrix4fv(locP, false, P);
+	gl.uniformMatrix4fv(locV, false, V);
+	drawBuffer('common', WHITE);
+	drawBuffer(eye, state.colour ? (eye === 'left' ? RED : CYAN) : WHITE);
+}
+
+// ---------- matrices (column-major) ----------
+const IDENT = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+function rotOnly(m){ const r = new Float32Array(m); r[12] = r[13] = r[14] = 0; return r; }
+function mul(a, b){
+	const r = new Float32Array(16);
+	for(let c = 0; c < 4; c++) for(let row = 0; row < 4; row++){
+		let s = 0;
+		for(let k = 0; k < 4; k++) s += a[k * 4 + row] * b[c * 4 + k];
+		r[c * 4 + row] = s;
+	}
+	return r;
+}
+function perspective(fovDeg, aspect, near, far){
+	const f = 1 / Math.tan(fovDeg / 2 * DEG), nf = 1 / (near - far);
+	return new Float32Array([f / aspect,0,0,0, 0,f,0,0, 0,0,(far + near) * nf,-1, 0,0,2 * far * near * nf,0]);
+}
+
+// ---------- desktop preview ----------
+let xrSession = null;
+function drawPreview(){
+	if(xrSession) return;
+	const dpr = window.devicePixelRatio || 1;
+	canvas.width = Math.round(canvas.clientWidth * dpr);
+	canvas.height = Math.round(canvas.clientHeight * dpr);
+	gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+	gl.disable(gl.DEPTH_TEST);
+	gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+	const w = Math.floor(canvas.width / 2), P = perspective(100, w / canvas.height, 0.1, 1000);
+	gl.viewport(0, 0, w, canvas.height); drawEye(P, IDENT, 'left');
+	gl.viewport(w, 0, w, canvas.height); drawEye(P, IDENT, 'right');
+}
+
+// ---------- WebXR ----------
+let viewerSpace = null, localSpace = null, worldM = IDENT, captureWorld = false;
+const prevPad = new WeakMap();
+function pollGamepads(session){
+	for(const src of session.inputSources){
+		const gp = src.gamepad;
+		if(!gp || !gp.buttons[2]) continue;
+		const pressed = gp.buttons[2].pressed;
+		if(pressed && !prevPad.get(src)) change(() => { state.eyes = (state.eyes + 1) % 3; }, false);
+		prevPad.set(src, pressed);
+	}
+}
+function onXRFrame(t, frame){
+	const session = frame.session;
+	session.requestAnimationFrame(onXRFrame);
+	pollGamepads(session);
+	if(captureWorld){
+		const vp = frame.getViewerPose(localSpace);
+		if(vp){ worldM = rotOnly(vp.transform.matrix); captureWorld = false; }
+	}
+	const pose = frame.getViewerPose(state.world ? localSpace : viewerSpace);
+	if(!pose) return;
+	const layer = session.renderState.baseLayer;
+	gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+	gl.disable(gl.DEPTH_TEST);
+	gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+	for(const view of pose.views){
+		const vp = layer.getViewport(view);
+		gl.viewport(vp.x, vp.y, vp.width, vp.height);
+		let V = rotOnly(view.transform.inverse.matrix);   // rotation only: pattern at infinity
+		if(state.world) V = mul(V, worldM);
+		drawEye(view.projectionMatrix, V, view.eye);
+	}
+}
+async function enterVR(){
+	try{
+		const session = await navigator.xr.requestSession('immersive-vr', {requiredFeatures: ['local']});
+		xrSession = session;
+		session.updateRenderState({baseLayer: new XRWebGLLayer(session, gl, {antialias: true}), depthNear: 0.1, depthFar: 1000});
+		viewerSpace = await session.requestReferenceSpace('viewer');
+		localSpace = await session.requestReferenceSpace('local');
+		session.addEventListener('select', () => change(() => { state.mode = (state.mode + 1) % 3; }));
+		session.addEventListener('squeeze', () => change(() => { state.swap = !state.swap; }));
+		session.addEventListener('end', () => { xrSession = null; enterBtn.textContent = 'Enter VR'; updateStatus(); drawPreview(); });
+		if(state.world) captureWorld = true;
+		enterBtn.textContent = 'Exit VR';
+		updateStatus();
+		session.requestAnimationFrame(onXRFrame);
+	}catch(e){
+		msg.textContent = 'Could not start VR: ' + e.message;
+	}
+}
+
+// ---------- UI ----------
+const enterBtn = document.getElementById('enter'), statusEl = document.getElementById('status'), msg = document.getElementById('msg');
+function updateStatus(){
+	statusEl.textContent = `${MODES[state.mode]} | ${EYES[state.eyes]} | swap ${state.swap ? 'on' : 'off'} | frame ${state.frame ? 'on' : 'off'} | dot ${state.dot ? 'on' : 'off'}`
+		+ ` | colour ${state.colour ? 'on' : 'off'} | ${state.world ? 'world' : 'head'}-locked | width ${state.width.toFixed(2)}°`
+		+ (xrSession ? ' | IN VR' : '');
+}
+function change(fn, rebuild = true){
+	fn();
+	if(rebuild) buildPattern();
+	updateStatus();
+	drawPreview();
+}
+window.addEventListener('keydown', e => {
+	const k = e.key.toLowerCase();
+	if(k === 'm' || k === ' ') change(() => { state.mode = (state.mode + 1) % 3; });
+	else if(k === 's') change(() => { state.swap = !state.swap; });
+	else if(k === 'e') change(() => { state.eyes = (state.eyes + 1) % 3; }, false);
+	else if(k === 'f') change(() => { state.frame = !state.frame; });
+	else if(k === 'd') change(() => { state.dot = !state.dot; });
+	else if(k === 'c') change(() => { state.colour = !state.colour; }, false);
+	else if(k === 'w') change(() => { state.world = !state.world; if(state.world) captureWorld = true; }, false);
+	else if(k === 'r') change(() => { captureWorld = true; }, false);
+	else if(k === '+' || k === '=') change(() => { state.width = Math.min(0.5, state.width + 0.02); });
+	else if(k === '-') change(() => { state.width = Math.max(0.04, state.width - 0.02); });
+	else if(k === 'escape' && xrSession) xrSession.end();
+	else return;
+	e.preventDefault();
+});
+enterBtn.addEventListener('click', () => { if(xrSession) xrSession.end(); else enterVR(); });
+window.addEventListener('resize', drawPreview);
+
+initGL();
+buildPattern();
+updateStatus();
+drawPreview();
+(async () => {
+	if(!window.isSecureContext){ msg.textContent = 'Page is not a secure context – WebXR needs a local file or http://localhost (see Setup).'; return; }
+	if(!navigator.xr){ msg.textContent = 'This browser has no WebXR. Use Chrome or Edge on the Windows host.'; return; }
+	try{
+		if(await navigator.xr.isSessionSupported('immersive-vr')) enterBtn.disabled = false;
+		else msg.textContent = 'No VR runtime found. Start SteamVR (as the active OpenXR runtime) and reload.';
+	}catch(e){ msg.textContent = 'WebXR check failed: ' + e.message; }
+})();
+</script>
+</body>
+</html>
